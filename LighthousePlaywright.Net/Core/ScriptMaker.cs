@@ -143,7 +143,9 @@ internal sealed class ScriptMaker(Options options)
              // Lighthouse opens its own tab in the default browser context, the cookies must be
              // in that context, which is the persistent context (browser.newPage() creates a new one)
              const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lighthouse-net-'));
-             const context = await playwright['chromium'].launchPersistentContext(userDataDir, { args });
+             // viewport: null, otherwise playwright emulates its default viewport (1280x720) in every tab of the
+             // context, also in the tab of lighthouse, and that conflicts with the emulation of lighthouse
+             const context = await playwright['chromium'].launchPersistentContext(userDataDir, { args, viewport: null });
              const close = async () => {
                  await context.close();
                  fs.rmSync(userDataDir, { recursive: true, force: true });

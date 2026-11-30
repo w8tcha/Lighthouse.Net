@@ -159,6 +159,15 @@ public class ScriptMakerTests
     }
 
     [Test]
+    public void Produce_StorageState_PersistentContextWithoutViewportEmulation()
+    {
+        var script = new ScriptMaker(new Options()).Produce(new AuditRequest("http://example.com"), NodeModulesPath);
+
+        // playwright would emulate its default viewport in the tab of lighthouse too (wrong layout shifts on mobile)
+        script.Should().Contain("launchPersistentContext(userDataDir, { args, viewport: null })");
+    }
+
+    [Test]
     public void Produce_StorageState_ExplicitStorageResetWins()
     {
         var request = new AuditRequest("http://example.com") { StorageState = "state.json", DisableStorageReset = false };
