@@ -28,7 +28,8 @@ internal sealed class ScriptMaker(Options options)
             ],
             MaxWaitForLoad = request.MaxWaitForLoad,
             BlockedUrlPatterns = request.BlockedUrlPatterns,
-            DisableStorageReset = request.DisableStorageReset,
+            // Lighthouse would clear the cookies of the storage state before the audit
+            DisableStorageReset = request.DisableStorageReset ?? (string.IsNullOrEmpty(request.StorageState) ? null : true),
             DisableDeviceEmulation = request.DisableDeviceEmulation,
             OnlyCategories = request.OnlyCategories,
             Preset = request.EmulatedFormFactor?.ToString().ToLower()
@@ -57,7 +58,8 @@ internal sealed class ScriptMaker(Options options)
 
         data = data.Replace("{OPTIONS}", optionsAsJson).Replace("{REPORTS}", reportsAsJson)
             .Replace("{THRESHOLDS}", thresholdsAsJson)
-            .Replace("{URL}", JsonConvert.SerializeObject(request.Url)).Replace("{PORT}", options.Port.ToString())
+            .Replace("{URL}", JsonConvert.SerializeObject(request.Url))
+            .Replace("{STORAGE_STATE}", JsonConvert.SerializeObject(string.IsNullOrEmpty(request.StorageState) ? null : Path.GetFullPath(request.StorageState))).Replace("{PORT}", options.Port.ToString())
             .Replace("{PLAYWRIGHT_LIGHTHOUSE}", ModulePathAsJson(nodeModulesPath, "playwright-lighthouse"))
             .Replace("{PLAYWRIGHT}", ModulePathAsJson(nodeModulesPath, "playwright"));
 
@@ -125,30 +127,65 @@ internal sealed class ScriptMaker(Options options)
 
          const { playAudit } = require({PLAYWRIGHT_LIGHTHOUSE});
          const playwright = require({PLAYWRIGHT});
+         const fs = require('fs');
+         const os = require('os');
+         const path = require('path');
 
-         async function launchChromeAndRunLighthouse(url, opts, config = null) {
-             return await playwright['chromium'].launch({
-                 args: ['--remote-debugging-port={PORT}'],
-             }).then(async browser => {
-                 const page = await browser.newPage();
-                 await page.goto(url);
+         async function openBrowser(storageState) {
+             const args = ['--remote-debugging-port={PORT}'];
 
-                 return await playAudit({
-                     page: page,
+             if (!storageState) {
+                 const browser = await playwright['chromium'].launch({ args });
+
+                 return { page: await browser.newPage(), close: () => browser.close() };
+             }
+
+             // Lighthouse opens its own tab in the default browser context, the cookies must be
+             // in that context, which is the persistent context (browser.newPage() creates a new one)
+             const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lighthouse-net-'));
+             const context = await playwright['chromium'].launchPersistentContext(userDataDir, { args });
+             const close = async () => {
+                 await context.close();
+                 fs.rmSync(userDataDir, { recursive: true, force: true });
+             };
+
+             try {
+                 const state = JSON.parse(fs.readFileSync(storageState, 'utf8'));
+
+                 if (state.cookies && state.cookies.length > 0) {
+                     await context.addCookies(state.cookies);
+                 }
+
+                 return { page: context.pages()[0] || await context.newPage(), close };
+             } catch (err) {
+                 await close();
+                 throw err;
+             }
+         }
+
+         async function launchChromeAndRunLighthouse(url, opts, storageState) {
+             const browser = await openBrowser(storageState);
+
+             try {
+                 await browser.page.goto(url);
+
+                 const results = await playAudit({
+                     page: browser.page,
                      opts: opts,
                      thresholds: {THRESHOLDS},
                      reports: {REPORTS},
                      port: {PORT}
-                 }).then(async results => {
-                     await browser.close();
-                     return results.lhr;
                  });
-             });
+
+                 return results.lhr;
+             } finally {
+                 await browser.close();
+             }
          }
 
          const opts = {OPTIONS};
 
-         launchChromeAndRunLighthouse({URL}, opts).then(results => {
+         launchChromeAndRunLighthouse({URL}, opts, {STORAGE_STATE}).then(results => {
              console.log(JSON.stringify(results));
          }).catch(err => {
              console.error(err);

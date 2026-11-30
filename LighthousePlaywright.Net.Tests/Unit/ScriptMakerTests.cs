@@ -45,7 +45,7 @@ public class ScriptMakerTests
     {
         var script = new ScriptMaker(new Options()).Produce(new AuditRequest("http://example.com"), NodeModulesPath);
 
-        script.Should().NotMatchRegex(@"\{(OPTIONS|REPORTS|THRESHOLDS|URL|PORT|PLAYWRIGHT_LIGHTHOUSE|PLAYWRIGHT)\}");
+        script.Should().NotMatchRegex(@"\{(OPTIONS|REPORTS|THRESHOLDS|URL|STORAGE_STATE|PORT|PLAYWRIGHT_LIGHTHOUSE|PLAYWRIGHT)\}");
     }
 
     [Test]
@@ -54,7 +54,7 @@ public class ScriptMakerTests
         var script = new ScriptMaker(new Options())
             .Produce(new AuditRequest("https://example.com/?q=\"quoted\"'single'"), NodeModulesPath);
 
-        script.Should().Contain("""launchChromeAndRunLighthouse("https://example.com/?q=\"quoted\"'single'", opts)""");
+        script.Should().Contain("""launchChromeAndRunLighthouse("https://example.com/?q=\"quoted\"'single'", opts, null)""");
     }
 
     [Test]
@@ -134,6 +134,38 @@ public class ScriptMakerTests
         opts["disableDeviceEmulation"]!.Value<bool>().Should().BeFalse();
         opts["onlyCategories"]!.ToObject<string[]>().Should().Equal("performance", "seo");
         opts["preset"]!.Value<string>().Should().Be("desktop");
+    }
+
+    [Test]
+    public void Produce_WithoutStorageState_PassesNull()
+    {
+        var script = new ScriptMaker(new Options()).Produce(new AuditRequest("http://example.com"), NodeModulesPath);
+
+        script.Should().Contain("""launchChromeAndRunLighthouse("http://example.com", opts, null)""");
+    }
+
+    [Test]
+    public void Produce_StorageState_InsertsFullPathAndKeepsStorage()
+    {
+        var request = new AuditRequest("http://example.com") { StorageState = "state's \"file\".json" };
+
+        var script = new ScriptMaker(new Options()).Produce(request, NodeModulesPath);
+
+        var match = Regex.Match(script, @"launchChromeAndRunLighthouse\(""http://example.com"", opts, ("".*"")\)");
+        match.Success.Should().BeTrue("the storage state should be passed as JS string");
+        JToken.Parse(match.Groups[1].Value).Value<string>().Should().Be(Path.GetFullPath(request.StorageState));
+
+        ExtractOptions(script)["disableStorageReset"]!.Value<bool>().Should().BeTrue();
+    }
+
+    [Test]
+    public void Produce_StorageState_ExplicitStorageResetWins()
+    {
+        var request = new AuditRequest("http://example.com") { StorageState = "state.json", DisableStorageReset = false };
+
+        var opts = ExtractOptions(new ScriptMaker(new Options()).Produce(request, NodeModulesPath));
+
+        opts["disableStorageReset"]!.Value<bool>().Should().BeFalse();
     }
 
     [TestCase(AuditRequest.FormFactor.Mobile, "mobile")]

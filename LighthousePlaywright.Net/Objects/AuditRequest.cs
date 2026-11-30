@@ -65,6 +65,16 @@ public sealed class AuditRequest
     public IEnumerable<Category> OnlyCategories {get; set;}
 
     /// <summary>
+    /// The path of a Playwright storage state file (written by <c>BrowserContext.StorageStateAsync</c>),
+    /// to audit a page as a logged-in user. The cookies of the file are added to the browser before the audit.
+    /// </summary>
+    /// <remarks>
+    /// Lighthouse clears the cookies of the audited origin before the audit, so <see cref="DisableStorageReset"/>
+    /// defaults to <c>true</c> when a storage state is set.
+    /// </remarks>
+    public string StorageState { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether [enable logging].
     /// </summary>
     /// <value><c>true</c> if [enable logging]; otherwise, <c>false</c>.</value>

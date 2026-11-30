@@ -119,3 +119,15 @@ This library can produce Lighthouse CSV, HTML and JSON audit reports. These repo
 
  var lh = new Lighthouse(options);
 ```
+### Audit as a logged-in user
+Log in with Playwright, save the storage state of the browser context and pass the file with the `AuditRequest`. The cookies of the file are added to the browser before the audit.
+
+```csharp
+await context.StorageStateAsync(new BrowserContextStorageStateOptions { Path = "state.json" });
+
+var res = await new Lighthouse().RunAsync(new AuditRequest("https://localhost:5001/account")
+{
+    StorageState = "state.json"
+});
+```
+Lighthouse clears the cookies of the audited origin before an audit, so `DisableStorageReset` defaults to `true` when a storage state is set.
