@@ -63,10 +63,10 @@ jobs:
       - name: Push to NuGet.org
         if: steps.check_tag.outputs.exists == 'false'
         shell: bash
-        run: dotnet nuget push artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+        run: dotnet nuget push artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Build release notes from commits
-        if: steps.version.outputs.should_release == 'true'
+        if: steps.check_tag.outputs.exists == 'false'
         shell: pwsh
         run: |
           # Commits since the last release tag (tags are fetched, checkout uses fetch-depth: 0)
