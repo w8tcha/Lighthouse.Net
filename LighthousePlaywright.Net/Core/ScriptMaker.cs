@@ -176,8 +176,15 @@ internal sealed class ScriptMaker(Options options)
                      opts: opts,
                      thresholds: {THRESHOLDS},
                      reports: {REPORTS},
-                     port: {PORT}
+                     port: {PORT},
+                     ignoreError: true
                  });
+
+                 // a page that could not be audited (e.g. the server answered with an error status code) has empty
+                 // scores, then the runtime error of the report is the result, not the thresholds that are not matching
+                 if (results.comparisonError && !results.lhr.runtimeError) {
+                     throw new Error(results.comparisonError);
+                 }
 
                  return results.lhr;
              } finally {

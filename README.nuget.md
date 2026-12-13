@@ -96,6 +96,19 @@ Note: `Pwa` is left unset by default, since recent versions of Lighthouse remove
 
 If you don't provide any threshold argument to the playAudit command, the test will fail if at least one of your metrics is under 50.
 
+### Pages that could not be audited
+When Lighthouse could not audit the page, e.g. because the server answered with an error status code, the thresholds are not checked and `RunAsync` returns a result with `RuntimeError` set (all scores are `null`):
+
+```csharp
+var res = await new Lighthouse().RunAsync("https://localhost:5001/");
+
+if (res.RuntimeError is not null)
+{
+    // e.g. ERRORED_DOCUMENT_REQUEST: Lighthouse was unable to reliably load the page you requested. ... (Status code: 500)
+    Assert.Fail(res.RuntimeError.ToString());
+}
+```
+
 ### Reports
 
 This library can produce Lighthouse CSV, HTML and JSON audit reports. These reports can be useful for ongoing audits and monitoring from build to build.

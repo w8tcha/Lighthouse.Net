@@ -219,6 +219,15 @@ public class ScriptMakerTests
     }
 
     [Test]
+    public void Produce_ThresholdErrorOnlyThrownWithoutRuntimeError()
+    {
+        var script = new ScriptMaker(new Options()).Produce(new AuditRequest("http://example.com"), NodeModulesPath);
+
+        script.Should().Contain("ignoreError: true");
+        script.Should().Contain("if (results.comparisonError && !results.lhr.runtimeError)");
+    }
+
+    [Test]
     public void Save_WritesContentToUniqueTempFile()
     {
         var first = new ScriptMaker(new Options());

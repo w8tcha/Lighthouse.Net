@@ -73,6 +73,13 @@ public sealed class AuditResult
     public IReadOnlyList<Screenshot> Thumbnails { get; set; }
 
     /// <summary>
+    /// Gets or sets the error when Lighthouse could not audit the page, e.g. because the page could not
+    /// be loaded (the server answered with an error status code). All scores are <c>null</c> then.
+    /// </summary>
+    /// <value>The runtime error, or <c>null</c> when the audit ran.</value>
+    public RuntimeError RuntimeError { get; set; }
+
+    /// <summary>
     /// Parse the Audit Result.
     /// </summary>
     /// <param name="json">The json.</param>
@@ -102,6 +109,15 @@ public sealed class AuditResult
             Seo = jObj.categories?.seo?.score,
             Pwa = jObj.categories?.pwa?.score
         };
+
+        if (jObj.runtimeError is JObject runtimeError)
+        {
+            a.RuntimeError = new RuntimeError
+            {
+                Code = runtimeError.Value<string>("code"),
+                Message = runtimeError.Value<string>("message")
+            };
+        }
 
 
         if (jObj.audits is JObject audits)

@@ -2,6 +2,9 @@
 
 using LighthousePlaywright.Net.Objects;
 
+using System;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.Tasks;
 
 using NUnit.Framework;
@@ -78,5 +81,80 @@ public class LighthouseIntegrationTests
         var res = await lh.RunAsync(ar);
 
         res.Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task ServerErrorPage_ReturnsRuntimeError()
+    {
+        // a local server that answers every request with 500
+        var port = GetFreePort();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://localhost:{port}/");
+        listener.Start();
+
+        var server = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext context;
+
+                try
+                {
+                    context = await listener.GetContextAsync();
+                }
+                catch (HttpListenerException)
+                {
+                    return;
+                }
+                catch (ObjectDisposedException)
+                {
+                    return;
+                }
+
+                context.Response.StatusCode = 500;
+                context.Response.Close();
+            }
+        });
+
+        try
+        {
+            var res = await new Lighthouse().RunAsync($"http://localhost:{port}/");
+
+            res.Should().NotBeNull();
+            res.RuntimeError.Should().NotBeNull();
+            res.RuntimeError.Code.Should().Be("ERRORED_DOCUMENT_REQUEST");
+            res.RuntimeError.Message.Should().Contain("Status code: 500");
+            res.Performance.Should().BeNull();
+        }
+        finally
+        {
+            listener.Stop();
+            await server;
+        }
+    }
+
+    [Test]
+    public async Task ThresholdNotMatching_Throws()
+    {
+        var lh = new Lighthouse(new Options
+        {
+            Thresholds = new Thresholds
+            {
+                Performance = 101
+            }
+        });
+
+        var act = () => lh.RunAsync("http://example.com");
+
+        await act.Should().ThrowAsync<Exception>().WithMessage("*threshold*");
+    }
+
+    private static int GetFreePort()
+    {
+        var tcpListener = new TcpListener(IPAddress.Loopback, 0);
+        tcpListener.Start();
+        var port = ((IPEndPoint)tcpListener.LocalEndpoint).Port;
+        tcpListener.Stop();
+        return port;
     }
 }

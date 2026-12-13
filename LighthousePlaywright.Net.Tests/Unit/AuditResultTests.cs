@@ -161,4 +161,37 @@ public class AuditResultTests
         result.TimingDetails.Should().BeEmpty();
         result.TotalDuration.Should().BeNull();
     }
+
+    [Test]
+    public void Parse_FullReport_HasNoRuntimeError()
+    {
+        AuditResult.Parse(FullReport).RuntimeError.Should().BeNull();
+    }
+
+    [Test]
+    public void Parse_RuntimeError_MapsCodeAndMessage()
+    {
+        const string json = """
+            {
+              "runtimeError": {
+                "code": "ERRORED_DOCUMENT_REQUEST",
+                "message": "Lighthouse was unable to reliably load the page you requested. (Status code: 500)",
+                "errorStack": "LighthouseError: ERRORED_DOCUMENT_REQUEST"
+              },
+              "categories": {
+                "performance": { "score": null },
+                "seo": { "score": null }
+              }
+            }
+            """;
+
+        var result = AuditResult.Parse(json);
+
+        result.RuntimeError.Should().NotBeNull();
+        result.RuntimeError.Code.Should().Be("ERRORED_DOCUMENT_REQUEST");
+        result.RuntimeError.Message.Should().EndWith("(Status code: 500)");
+        result.RuntimeError.ToString().Should().StartWith("ERRORED_DOCUMENT_REQUEST: Lighthouse was unable");
+        result.Performance.Should().BeNull();
+        result.Seo.Should().BeNull();
+    }
 }
