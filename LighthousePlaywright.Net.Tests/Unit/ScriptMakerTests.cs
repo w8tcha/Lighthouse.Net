@@ -74,8 +74,8 @@ public class ScriptMakerTests
     {
         var script = new ScriptMaker(new Options()).Produce(new AuditRequest("http://example.com"), NodeModulesPath);
 
-        script.Should().Contain(@"require(""C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\playwright-lighthouse"")");
-        script.Should().Contain(@"require(""C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\playwright"")");
+        script.Should().Contain("""require("C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\playwright-lighthouse")""");
+        script.Should().Contain("""require("C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\playwright")""");
     }
 
     [Test]
@@ -95,7 +95,7 @@ public class ScriptMakerTests
 
         var script = new ScriptMaker(new Options()).Produce(new AuditRequest("http://example.com"), path);
 
-        var match = Regex.Match(script, @"require\((""(?:[^""\\]|\\.)*"")\)");
+        var match = Regex.Match(script, """require\(("(?:[^"\\]|\\.)*")\)""");
         match.Success.Should().BeTrue();
         JToken.Parse(match.Groups[1].Value).Value<string>()
             .Should().Be(Path.Combine(path, "playwright-lighthouse"));
@@ -151,7 +151,7 @@ public class ScriptMakerTests
 
         var script = new ScriptMaker(new Options()).Produce(request, NodeModulesPath);
 
-        var match = Regex.Match(script, @"launchChromeAndRunLighthouse\(""http://example.com"", opts, ("".*"")\)");
+        var match = Regex.Match(script, """launchChromeAndRunLighthouse\("http://example.com", opts, (".*")\)""");
         match.Success.Should().BeTrue("the storage state should be passed as JS string");
         JToken.Parse(match.Groups[1].Value).Value<string>().Should().Be(Path.GetFullPath(request.StorageState));
 

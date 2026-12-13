@@ -193,7 +193,7 @@ public class TerminalTests
     {
         var npm = new Npm(Path.Combine(this._tempDirectory, "node.exe"));
 
-        var act = () => npm.GetGlobalNodeModulesPathAsync();
+        var act = npm.GetGlobalNodeModulesPathAsync;
 
         await act.Should().ThrowAsync<Exception>();
     }
